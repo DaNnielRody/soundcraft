@@ -792,6 +792,11 @@ pub fn invoke_menu(app: &mut SoundApp, id: &str, path: &str) {
         let _ = app.run(id, json!({"value": true}));
         return;
     }
+    // Setup › MIDI › MIDI Studio opens the system's MIDI setup, as Pro Tools does (p.196).
+    if id == "setup.midi_studio" {
+        let _ = app.run(id, json!({"open": true}));
+        return;
+    }
     // A caller with no menu path (Search, for the UI rows) opens a window by its own id, and an open one stays open. A
     // real menu item keeps its own behaviour: Window › UI Customization, a path of no `MENU_WINDOWS` entry, toggles.
     if let Some((_, w)) =
@@ -1024,6 +1029,9 @@ pub fn run_ui_command(app: &mut SoundApp, id: &str, p: &Value) -> Option<Result<
     // (`MENU_WINDOWS`). A programmatic call applies the open device instead.
     if matches!(id, "setup.playback_engine" | "setup.hardware") {
         return Some(crate::windows::setup_audio_command(app, id, p));
+    }
+    if id == "setup.midi_studio" {
+        return Some(crate::windows::midi_studio_command(app, p));
     }
     // The devices themselves, not only the session's list (#1753).
     if id == "setup.midi_input_devices" {

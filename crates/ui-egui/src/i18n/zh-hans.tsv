@@ -1507,3 +1507,8 @@ automation	trim	微调
 	Groups resumed	已恢复编组
 	Groups suspended	已暂停编组
 	Suspend All Groups	暂停所有编组
+
+# MIDI Studio messages (Setup > MIDI > MIDI Studio).
+	MIDI Studio is not available on this system yet: SoundCraft lists MIDI devices by the names the system gives them.	此系统暂不支持 MIDI 工作室：SoundCraft 按系统提供的名称列出 MIDI 设备。
+	{} opened: name your MIDI devices in its MIDI Studio window (Window > Show MIDI Studio). SoundCraft lists MIDI ports by the names the system reports.	已打开 {}：请在其 MIDI Studio 窗口（Window > Show MIDI Studio）中为 MIDI 设备命名。SoundCraft 按系统报告的名称列出 MIDI 端口。
+	Could not open the system's MIDI studio setup: {}	无法打开系统的 MIDI 工作室设置：{}
