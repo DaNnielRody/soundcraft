@@ -147,12 +147,13 @@ impl LockedTakes {
     /// (a track made after that can take the same id, and a take must never land on another
     /// track), and follow each take's playlist to its place in `after`.
     ///
-    /// Playlists are only added at the end (New, Duplicate, a loop pass) or all deleted but the
-    /// one shown (Delete Unused Playlists), so the number of a track's playlists says what the
-    /// step did: Undo that brings back more of them takes back a Delete Unused Playlists, and the
-    /// take goes back to where it was before that step (a take deleted with its playlist comes
-    /// back with it); for a Delete Unused Playlists made before the take was held, the playlist
-    /// kept had been the one shown before it. Any other Undo keeps the places of the playlists
+    /// Playlists are only added at the end (New, Duplicate, a loop pass) or deleted (Delete Unused
+    /// Playlists), so the number of a track's playlists says what the step did: Undo that brings
+    /// back more of them takes back a Delete Unused Playlists, and the take goes back to where it
+    /// was before that step (a take deleted with its playlist comes back with it); for a Delete
+    /// Unused Playlists made before the take was held that deleted every playlist but the one
+    /// shown, the playlist kept had been the one shown before it, and when it deleted some only,
+    /// the take is left out, as places are not known then. Any other Undo keeps the places of the playlists
     /// still there, and a take whose playlist it takes away has none. Redo of a step undone while
     /// the take is held puts the take back exactly where it was before that Undo. Redo of a step
     /// undone before the take was held does a Delete Unused Playlists again when it leaves fewer
@@ -165,10 +166,13 @@ impl LockedTakes {
             let (was, now) = (b.playlists.len(), a.playlists.len());
             if undo {
                 h.history.undone.push((h.playlist, h.before_deletes.clone()));
-                if was == 1 && now > 1 {
+                if now > was {
                     h.playlist = match h.before_deletes.pop() {
                         Some(at) => at,
-                        None => h.playlist.filter(|at| *at == 0).map(|_| a.active_playlist),
+                        // A Delete Unused Playlists made before the take was held: of one track's
+                        // playlists it kept the one shown. Which it deleted otherwise is not known.
+                        None if was == 1 => h.playlist.filter(|at| *at == 0).map(|_| a.active_playlist),
+                        None => None,
                     };
                 } else {
                     h.playlist = h.playlist.filter(|at| *at < now);
@@ -177,19 +181,22 @@ impl LockedTakes {
                 h.playlist = playlist;
                 h.before_deletes = before_deletes;
             } else if now == 1 && was > 1 {
-                h.deleted_unused(b.active_playlist);
+                h.deleted_unused(&(0..was).filter(|i| *i != b.active_playlist).collect::<Vec<_>>());
+            } else if now < was {
+                // Some of the playlists went, which is not known: the take's place is not either.
+                h.before_deletes.push(h.playlist.take());
             } else {
                 h.playlist = h.playlist.filter(|at| *at < now);
             }
         }
     }
 
-    /// Delete Unused Playlists kept only playlist `kept` of `track`, now its first, and deleted at
-    /// least one other: the takes held on it go there, those held on another one are left out until
-    /// Undo brings their playlist back.
-    pub(crate) fn playlists_deleted(&mut self, track: TrackId, kept: usize) {
+    /// Delete Unused Playlists deleted the playlists of `track` at `deleted` (their places before
+    /// the step): the takes held on one of them are left out until Undo brings their playlist
+    /// back, and the others go to their new places.
+    pub(crate) fn playlists_deleted(&mut self, track: TrackId, deleted: &[usize]) {
         for h in self.held.iter_mut().filter(|h| h.track == track) {
-            h.deleted_unused(kept);
+            h.deleted_unused(deleted);
         }
     }
 
@@ -306,10 +313,11 @@ fn names_file(s: &Session, id: SourceId, file: &str) -> bool {
 }
 
 impl HeldTake {
-    /// Delete Unused Playlists kept the playlist at `kept` only, now first.
-    fn deleted_unused(&mut self, kept: usize) {
+    /// Delete Unused Playlists deleted the playlists at `deleted`: the take's place moves up by
+    /// the ones before it, or is gone with its playlist.
+    fn deleted_unused(&mut self, deleted: &[usize]) {
         self.before_deletes.push(self.playlist);
-        self.playlist = self.playlist.filter(|at| *at == kept).map(|_| 0);
+        self.playlist = self.playlist.filter(|at| !deleted.contains(at)).map(|at| at - deleted.iter().filter(|d| **d < at).count());
     }
 }
 
