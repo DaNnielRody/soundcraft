@@ -84,6 +84,8 @@ pub(crate) fn try_output(host: &cpal::Host, shared: Arc<Shared>, session: &Arc<S
                 name,
                 id,
                 config,
+                // Exclusive mode plays the main output only: no further output devices.
+                extras: crate::extra::Extras::default(),
                 // Exclusive mode has no upper limit to report: the minimum and default periods
                 // are logged at the open.
                 buffer_range: None,
